@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beep Signal Lab</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <div class="max-w-7xl mx-auto p-6 lg:p-10">
+    <div class="flex flex-col gap-3 mb-8">
+      <div class="inline-flex items-center gap-2 text-xs uppercase tracking-[0.3em] text-cyan-300">
+        <span class="h-2 w-2 rounded-full bg-cyan-400"></span>
+        Beep Signal Lab
+      </div>
+      <h1 class="text-3xl lg:text-5xl font-semibold">Tune browser beeps and vibration patterns</h1>
+      <p class="text-slate-300 max-w-3xl">
+        Edit tone frequency, duration, offset, waveform, and volume for each signal. Test the result instantly in the browser, preview the vibration array generated from the same timing logic, and export WAV samples.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-[320px,1fr] gap-6">
+      <aside class="bg-slate-900/70 border border-slate-800 rounded-3xl p-5 shadow-2xl backdrop-blur">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-semibold">Signals</h2>
+          <button id="add-signal-btn" class="rounded-2xl px-3 py-2 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30 transition">Add</button>
+        </div>
+
+        <div id="signal-list" class="space-y-2"></div>
+
+        <div class="mt-6 pt-5 border-t border-slate-800 space-y-3">
+          <label class="flex items-center justify-between gap-4 text-sm">
+            <span>Beep enabled</span>
+            <input id="beep-enabled" type="checkbox" checked class="h-4 w-4 accent-cyan-400" />
+          </label>
+          <label class="flex items-center justify-between gap-4 text-sm">
+            <span>Vibration enabled</span>
+            <input id="vibration-enabled" type="checkbox" checked class="h-4 w-4 accent-cyan-400" />
+          </label>
+          <div>
+            <label class="block text-sm text-slate-300 mb-2">Master volume</label>
+            <input id="master-volume" type="range" min="0" max="1" step="0.01" value="0.2" class="w-full" />
+            <div class="mt-1 text-xs text-slate-400" id="master-volume-value">0.20</div>
+          </div>
+        </div>
+
+        <div class="mt-6 pt-5 border-t border-slate-800 space-y-3">
+          <button id="play-selected-btn" class="w-full rounded-2xl px-4 py-3 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30 transition">Play selected</button>
+          <button id="vibrate-selected-btn" class="w-full rounded-2xl px-4 py-3 bg-violet-500/20 text-violet-200 hover:bg-violet-500/30 transition">Vibrate selected</button>
+          <button id="export-selected-btn" class="w-full rounded-2xl px-4 py-3 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 transition">Export selected WAV</button>
+          <button id="export-all-btn" class="w-full rounded-2xl px-4 py-3 bg-slate-800 text-slate-100 hover:bg-slate-700 transition">Export all WAV</button>
+        </div>
+      </aside>
+
+      <main class="space-y-6">
+        <section class="bg-slate-900/70 border border-slate-800 rounded-3xl p-5 lg:p-6 shadow-2xl backdrop-blur">
+          <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+            <div>
+              <h2 id="editor-title" class="text-2xl font-semibold">Success</h2>
+              <p class="text-slate-400 mt-1">Adjust the tone sequence for the selected signal.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="rename-signal-btn" class="rounded-2xl px-3 py-2 bg-slate-800 hover:bg-slate-700 transition">Rename</button>
+              <button id="duplicate-signal-btn" class="rounded-2xl px-3 py-2 bg-slate-800 hover:bg-slate-700 transition">Duplicate</button>
+              <button id="delete-signal-btn" class="rounded-2xl px-3 py-2 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30 transition">Delete</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-6">
+            <div>
+              <label class="block text-sm text-slate-300 mb-2">Splash color</label>
+              <input id="signal-splash" type="text" class="w-full rounded-2xl bg-slate-950 border border-slate-800 px-4 py-3 outline-none focus:border-cyan-400" placeholder="green" />
+            </div>
+            <div>
+              <label class="block text-sm text-slate-300 mb-2">Total duration</label>
+              <div id="signal-total-duration" class="rounded-2xl bg-slate-950 border border-slate-800 px-4 py-3 text-slate-200">0 ms</div>
+            </div>
+            <div>
+              <label class="block text-sm text-slate-300 mb-2">Vibration pattern</label>
+              <div id="signal-vibration-pattern" class="rounded-2xl bg-slate-950 border border-slate-800 px-4 py-3 text-slate-200 break-all">[]</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="bg-slate-900/70 border border-slate-800 rounded-3xl p-5 lg:p-6 shadow-2xl backdrop-blur">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-xl font-semibold">Tones</h3>
+              <p class="text-slate-400 text-sm mt-1">Each tone can start later in the sequence using its offset.</p>
+            </div>
+            <button id="add-tone-btn" class="rounded-2xl px-3 py-2 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30 transition">Add tone</button>
+          </div>
+
+          <div id="tones-container" class="space-y-4"></div>
+        </section>
+
+        <section class="bg-slate-900/70 border border-slate-800 rounded-3xl p-5 lg:p-6 shadow-2xl backdrop-blur">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-xl font-semibold">Live config preview</h3>
+              <p class="text-slate-400 text-sm mt-1">This mirrors the structure used by your beep object.</p>
+            </div>
+            <button id="copy-config-btn" class="rounded-2xl px-3 py-2 bg-slate-800 hover:bg-slate-700 transition">Copy config</button>
+          </div>
+          <pre id="config-preview" class="bg-slate-950 border border-slate-800 rounded-3xl p-4 overflow-auto text-sm text-slate-200"></pre>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const initialConfig = {
+      success: {
+        splash: 'green',
+        tones: [
+          { frequency: 880, durationMs: 125, startOffsetMs: 0, type: 'square', volume: 0.2 }
+        ]
+      },
+      information: {
+        splash: 'blue',
+        tones: [
+          { frequency: 400, durationMs: 150, startOffsetMs: 0, type: 'square', volume: 0.2 },
+          { frequency: 600, durationMs: 150, startOffsetMs: 151, type: 'square', volume: 0.2 },
+          { frequency: 800, durationMs: 150, startOffsetMs: 302, type: 'square', volume: 0.2 },
+          { frequency: 600, durationMs: 100, startOffsetMs: 500, type: 'square', volume: 0.2 },
+          { frequency: 600, durationMs: 150, startOffsetMs: 620, type: 'square', volume: 0.2 }
+        ]
+      },
+      warning: {
+        splash: 'orange',
+        tones: [
+          { frequency: 880, durationMs: 200, startOffsetMs: 0, type: 'square', volume: 0.2 },
+          { frequency: 660, durationMs: 350, startOffsetMs: 250, type: 'square', volume: 0.2 }
+        ]
+      },
+      error: {
+        splash: 'red',
+        tones: [
+          { frequency: 350, durationMs: 275, startOffsetMs: 0, type: 'square', volume: 0.2 }
+        ]
+      }
+    }
+
+    const state = {
+      selectedKey: 'success',
+      signals: structuredClone(initialConfig),
+      beepEnabled: true,
+      vibrationEnabled: true,
+      masterVolume: 0.2,
+      audioCtx: null,
+      sampleRate: 44100
+    }
+
+    const els = {
+      signalList: document.getElementById('signal-list'),
+      editorTitle: document.getElementById('editor-title'),
+      signalSplash: document.getElementById('signal-splash'),
+      signalTotalDuration: document.getElementById('signal-total-duration'),
+      signalVibrationPattern: document.getElementById('signal-vibration-pattern'),
+      tonesContainer: document.getElementById('tones-container'),
+      configPreview: document.getElementById('config-preview'),
+      beepEnabled: document.getElementById('beep-enabled'),
+      vibrationEnabled: document.getElementById('vibration-enabled'),
+      masterVolume: document.getElementById('master-volume'),
+      masterVolumeValue: document.getElementById('master-volume-value')
+    }
+
+    const helpers = {
+      getSignal(key) {
+        return state.signals[key] || null
+      },
+
+      getTones(key) {
+        return helpers.getSignal(key)?.tones || []
+      },
+
+      sortTones(tones) {
+        return [...tones].sort((a, b) => (a.startOffsetMs || 0) - (b.startOffsetMs || 0))
+      },
+
+      tonesToVibration(tones) {
+        if (!tones || !tones.length) return []
+
+        const sorted = helpers.sortTones(tones)
+        const pattern = []
+        let cursor = 0
+
+        sorted.forEach((tone) => {
+          const start = Number(tone.startOffsetMs || 0)
+          const duration = Number(tone.durationMs || 0)
+
+          if (start > cursor) {
+            pattern.push(start - cursor)
+          }
+
+          pattern.push(duration)
+          cursor = start + duration
+        })
+
+        return pattern
+      },
+
+      getTotalDurationMs(tones) {
+        if (!tones || !tones.length) return 100
+
+        return tones.reduce((maxEnd, tone) => {
+          const end = Number(tone.startOffsetMs || 0) + Number(tone.durationMs || 0)
+          return Math.max(maxEnd, end)
+        }, 0)
+      },
+
+      ensureAudioContext() {
+        if (!state.audioCtx) {
+          state.audioCtx = new (window.AudioContext || window.webkitAudioContext)()
+        }
+        return state.audioCtx
+      },
+
+      signalToExportTones(key) {
+        return helpers.getTones(key).map((tone) => ({
+          frequency: Number(tone.frequency),
+          duration: Number(tone.durationMs || 0) / 1000,
+          startOffset: Number(tone.startOffsetMs || 0) / 1000,
+          type: tone.type || 'square',
+          volume: Number(tone.volume ?? state.masterVolume)
+        }))
+      },
+
+      sanitizeTone(tone) {
+        return {
+          frequency: Math.max(1, Number(tone.frequency || 440)),
+          durationMs: Math.max(1, Number(tone.durationMs || 100)),
+          startOffsetMs: Math.max(0, Number(tone.startOffsetMs || 0)),
+          type: tone.type || 'square',
+          volume: Math.max(0, Math.min(1, Number(tone.volume ?? state.masterVolume)))
+        }
+      },
+
+      prettyConfig() {
+        return `const beep = ${JSON.stringify({ config: state.signals }, null, 4)}`
+      },
+
+      getToneById(signal, toneId) {
+        return signal.tones.find((tone) => tone.id === toneId) || null
+      },
+
+      createTone(overrides = {}) {
+        return {
+          id: crypto.randomUUID(),
+          frequency: 440,
+          durationMs: 120,
+          startOffsetMs: 0,
+          type: 'square',
+          volume: state.masterVolume,
+          ...overrides
+        }
+      },
+
+      normalizeSignals() {
+        Object.values(state.signals).forEach((signal) => {
+          signal.tones = (signal.tones || []).map((tone, index) => {
+            return {
+              ...helpers.createTone(),
+              ...tone,
+              id: tone.id || `tone-${index}-${Math.random().toString(36).slice(2, 10)}`
+            }
+          })
+        })
+      }
+    }
+
+    helpers.normalizeSignals()
+
+    const beep = {
+      playTone(tone) {
+        const ctx = helpers.ensureAudioContext()
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+
+        const normalized = helpers.sanitizeTone(tone)
+        const startOffset = normalized.startOffsetMs / 1000
+        const duration = normalized.durationMs / 1000
+        const startTime = ctx.currentTime + startOffset
+        const endTime = startTime + duration
+        const volume = normalized.volume
+
+        osc.type = normalized.type
+        osc.frequency.setValueAtTime(normalized.frequency, startTime)
+
+        gain.gain.setValueAtTime(0, startTime)
+        gain.gain.linearRampToValueAtTime(volume, startTime + 0.005)
+        gain.gain.setValueAtTime(volume, Math.max(startTime + 0.005, endTime - 0.01))
+        gain.gain.linearRampToValueAtTime(0, endTime)
+
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+
+        osc.start(startTime)
+        osc.stop(endTime)
+      },
+
+      play(key) {
+        const tones = helpers.getTones(key)
+        if (state.beepEnabled) {
+          tones.forEach((tone) => beep.playTone(tone))
+        }
+
+        if (state.vibrationEnabled && 'vibrate' in navigator) {
+          const vibration = helpers.tonesToVibration(tones)
+          if (vibration.length) {
+            navigator.vibrate(vibration)
+          }
+        }
+      },
+
+      async renderToneSequence(tones, totalDuration) {
+        const frameCount = Math.ceil(state.sampleRate * totalDuration)
+        const ctx = new OfflineAudioContext(1, frameCount, state.sampleRate)
+
+        tones.forEach((tone) => {
+          const osc = ctx.createOscillator()
+          const gain = ctx.createGain()
+
+          const start = tone.startOffset || 0
+          const end = start + tone.duration
+
+          osc.type = tone.type || 'square'
+          osc.frequency.setValueAtTime(tone.frequency, start)
+
+          gain.gain.setValueAtTime(0, start)
+          gain.gain.linearRampToValueAtTime(tone.volume ?? state.masterVolume, start + 0.005)
+          gain.gain.setValueAtTime(tone.volume ?? state.masterVolume, Math.max(start + 0.005, end - 0.01))
+          gain.gain.linearRampToValueAtTime(0, end)
+
+          osc.connect(gain)
+          gain.connect(ctx.destination)
+
+          osc.start(start)
+          osc.stop(end)
+        })
+
+        return ctx.startRendering()
+      },
+
+      audioBufferToWav(buffer) {
+        const numChannels = buffer.numberOfChannels
+        const sampleRate = buffer.sampleRate
+        const format = 1
+        const bitDepth = 16
+
+        const channelData = []
+        for (let i = 0; i < numChannels; i++) {
+          channelData.push(buffer.getChannelData(i))
+        }
+
+        const bytesPerSample = bitDepth / 8
+        const blockAlign = numChannels * bytesPerSample
+        const dataLength = buffer.length * blockAlign
+        const arrayBuffer = new ArrayBuffer(44 + dataLength)
+        const view = new DataView(arrayBuffer)
+
+        const writeString = (offset, string) => {
+          for (let i = 0; i < string.length; i++) {
+            view.setUint8(offset + i, string.charCodeAt(i))
+          }
+        }
+
+        let offset = 0
+        writeString(offset, 'RIFF')
+        offset += 4
+        view.setUint32(offset, 36 + dataLength, true)
+        offset += 4
+        writeString(offset, 'WAVE')
+        offset += 4
+        writeString(offset, 'fmt ')
+        offset += 4
+        view.setUint32(offset, 16, true)
+        offset += 4
+        view.setUint16(offset, format, true)
+        offset += 2
+        view.setUint16(offset, numChannels, true)
+        offset += 2
+        view.setUint32(offset, sampleRate, true)
+        offset += 4
+        view.setUint32(offset, sampleRate * blockAlign, true)
+        offset += 4
+        view.setUint16(offset, blockAlign, true)
+        offset += 2
+        view.setUint16(offset, bitDepth, true)
+        offset += 2
+        writeString(offset, 'data')
+        offset += 4
+        view.setUint32(offset, dataLength, true)
+        offset += 4
+
+        let pos = offset
+        for (let i = 0; i < buffer.length; i++) {
+          for (let ch = 0; ch < numChannels; ch++) {
+            let sample = channelData[ch][i]
+            sample = Math.max(-1, Math.min(1, sample))
+            view.setInt16(pos, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true)
+            pos += 2
+          }
+        }
+
+        return new Blob([arrayBuffer], { type: 'audio/wav' })
+      },
+
+      downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = filename
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        URL.revokeObjectURL(url)
+      },
+
+      async exportByKey(key) {
+        const tones = helpers.signalToExportTones(key)
+        const totalDuration = (helpers.getTotalDurationMs(helpers.getTones(key)) + 50) / 1000
+
+        if (!tones.length) return
+
+        const buffer = await beep.renderToneSequence(tones, totalDuration)
+        const wavBlob = beep.audioBufferToWav(buffer)
+        beep.downloadBlob(wavBlob, `${key}.wav`)
+      }
+    }
+
+    function renderSignalList() {
+      els.signalList.innerHTML = ''
+
+      Object.keys(state.signals).forEach((key) => {
+        const signal = state.signals[key]
+        const button = document.createElement('button')
+        button.className = `w-full text-left rounded-2xl border px-4 py-3 transition ${state.selectedKey === key ? 'border-cyan-400 bg-cyan-500/10' : 'border-slate-800 bg-slate-950 hover:border-slate-700'}`
+        button.innerHTML = `
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <div class="font-medium">${escapeHtml(key)}</div>
+              <div class="text-xs text-slate-400 mt-1">${signal.tones.length} tone${signal.tones.length === 1 ? '' : 's'}</div>
+            </div>
+            <div class="h-3 w-3 rounded-full border border-white/10" style="background:${escapeHtml(signal.splash || 'transparent')}"></div>
+          </div>
+        `
+        button.addEventListener('click', () => {
+          state.selectedKey = key
+          renderAll()
+        })
+        els.signalList.appendChild(button)
+      })
+    }
+
+    function renderSignalSummary() {
+      const key = state.selectedKey
+      const signal = helpers.getSignal(key)
+      const tones = helpers.getTones(key)
+
+      els.editorTitle.textContent = capitalize(key)
+      els.signalSplash.value = signal.splash || ''
+      els.signalTotalDuration.textContent = `${helpers.getTotalDurationMs(tones)} ms`
+      els.signalVibrationPattern.textContent = JSON.stringify(helpers.tonesToVibration(tones))
+      els.configPreview.textContent = helpers.prettyConfig()
+    }
+
+    function toneControl({ label, field, toneId, value, min, max, step, unit }) {
+      return `
+        <label class="block">
+          <span class="block text-sm text-slate-300 mb-2">${label}</span>
+          <div class="grid grid-cols-[1fr,125px] gap-3 items-center">
+            <input
+              data-field="${field}"
+              data-tone-id="${toneId}"
+              data-input-kind="range"
+              type="range"
+              min="${min}"
+              max="${max}"
+              step="${step}"
+              value="${value}"
+              class="w-full"
+            />
+            <div class="relative">
+              <input
+                data-field="${field}"
+                data-tone-id="${toneId}"
+                data-input-kind="number"
+                type="number"
+                min="${min}"
+                max="${max}"
+                step="${step}"
+                value="${value}"
+                class="w-full rounded-2xl bg-slate-900 border border-slate-800 px-4 py-3 pr-10 outline-none focus:border-cyan-400"
+              />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500 pointer-events-none">${unit}</span>
+            </div>
+          </div>
+        </label>
+      `
+    }
+
+    function renderTones() {
+      const signal = helpers.getSignal(state.selectedKey)
+      const tones = helpers.sortTones(signal.tones)
+
+      els.tonesContainer.innerHTML = ''
+
+      tones.forEach((tone, sortedIndex) => {
+        const card = document.createElement('div')
+        card.className = 'rounded-3xl border border-slate-800 bg-slate-950 p-4'
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <div class="font-medium">Tone ${sortedIndex + 1}</div>
+              <div class="text-xs text-slate-400">Edit timing and waveform</div>
+            </div>
+            <button data-delete-tone-id="${tone.id}" class="rounded-2xl px-3 py-2 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30 transition">Delete</button>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            ${toneControl({ label: 'Frequency', field: 'frequency', toneId: tone.id, value: tone.frequency, min: 1, max: 4000, step: 1, unit: 'Hz' })}
+            ${toneControl({ label: 'Duration', field: 'durationMs', toneId: tone.id, value: tone.durationMs, min: 1, max: 2000, step: 1, unit: 'ms' })}
+            ${toneControl({ label: 'Start offset', field: 'startOffsetMs', toneId: tone.id, value: tone.startOffsetMs, min: 0, max: 4000, step: 1, unit: 'ms' })}
+            ${toneControl({ label: 'Volume', field: 'volume', toneId: tone.id, value: tone.volume ?? state.masterVolume, min: 0, max: 1, step: 0.01, unit: '' })}
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <label class="block">
+              <span class="block text-sm text-slate-300 mb-2">Waveform</span>
+              <select data-field="type" data-tone-id="${tone.id}" class="w-full rounded-2xl bg-slate-900 border border-slate-800 px-4 py-3 outline-none focus:border-cyan-400">
+                ${['sine', 'square', 'sawtooth', 'triangle'].map((type) => `<option value="${type}" ${tone.type === type ? 'selected' : ''}>${type}</option>`).join('')}
+              </select>
+            </label>
+            <div class="rounded-2xl border border-slate-800 bg-slate-900 px-4 py-3 flex items-center text-sm text-slate-400">
+              Ends at ${Number(tone.startOffsetMs) + Number(tone.durationMs)} ms
+            </div>
+          </div>
+        `
+
+        els.tonesContainer.appendChild(card)
+      })
+    }
+
+    function renderAll() {
+      renderSignalList()
+      renderSignalSummary()
+      renderTones()
+      els.beepEnabled.checked = state.beepEnabled
+      els.vibrationEnabled.checked = state.vibrationEnabled
+      els.masterVolume.value = String(state.masterVolume)
+      els.masterVolumeValue.textContent = Number(state.masterVolume).toFixed(2)
+    }
+
+    function refreshPanels() {
+      renderSignalList()
+      renderSignalSummary()
+      renderTones()
+    }
+
+    function updateToneField(toneId, field, value) {
+      const signal = helpers.getSignal(state.selectedKey)
+      const tone = helpers.getToneById(signal, toneId)
+      if (!tone) return
+
+      if (field === 'type') {
+        tone[field] = value
+      } else {
+        tone[field] = Number(value)
+      }
+    }
+
+    function syncToneInputs(toneId, field, value, source) {
+      els.tonesContainer.querySelectorAll(`[data-tone-id="${toneId}"][data-field="${field}"]`).forEach((el) => {
+        if (el === source) return
+        el.value = value
+      })
+    }
+
+    function capitalize(value) {
+      return value.charAt(0).toUpperCase() + value.slice(1)
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\"/g, '&quot;')
+        .replace(/'/g, '&#039;')
+    }
+
+    document.getElementById('add-tone-btn').addEventListener('click', () => {
+      helpers.getSignal(state.selectedKey).tones.push(helpers.createTone({
+        startOffsetMs: helpers.getTotalDurationMs(helpers.getTones(state.selectedKey))
+      }))
+      renderAll()
+    })
+
+    document.getElementById('play-selected-btn').addEventListener('click', async () => {
+      try {
+        const ctx = helpers.ensureAudioContext()
+        if (ctx.state === 'suspended') {
+          await ctx.resume()
+        }
+        beep.play(state.selectedKey)
+      } catch (error) {
+        alert(`Unable to play audio: ${error.message}`)
+      }
+    })
+
+    document.getElementById('vibrate-selected-btn').addEventListener('click', () => {
+      if (!('vibrate' in navigator)) {
+        alert('This browser or device does not support vibration.')
+        return
+      }
+
+      const vibration = helpers.tonesToVibration(helpers.getTones(state.selectedKey))
+      if (!vibration.length) {
+        alert('No vibration pattern available for this signal.')
+        return
+      }
+
+      navigator.vibrate(vibration)
+    })
+
+    document.getElementById('export-selected-btn').addEventListener('click', async () => {
+      await beep.exportByKey(state.selectedKey)
+    })
+
+    document.getElementById('export-all-btn').addEventListener('click', async () => {
+      for (const key of Object.keys(state.signals)) {
+        await beep.exportByKey(key)
+      }
+    })
+
+    document.getElementById('copy-config-btn').addEventListener('click', async () => {
+      const text = helpers.prettyConfig()
+      try {
+        await navigator.clipboard.writeText(text)
+      } catch {
+        const textarea = document.createElement('textarea')
+        textarea.value = text
+        document.body.appendChild(textarea)
+        textarea.select()
+        document.execCommand('copy')
+        document.body.removeChild(textarea)
+      }
+    })
+
+    document.getElementById('rename-signal-btn').addEventListener('click', () => {
+      const nextName = prompt('Rename signal', state.selectedKey)
+      if (!nextName) return
+      const trimmed = nextName.trim()
+      if (!trimmed || trimmed === state.selectedKey) return
+      if (state.signals[trimmed]) {
+        alert('A signal with that name already exists.')
+        return
+      }
+      state.signals[trimmed] = state.signals[state.selectedKey]
+      delete state.signals[state.selectedKey]
+      state.selectedKey = trimmed
+      renderAll()
+    })
+
+    document.getElementById('duplicate-signal-btn').addEventListener('click', () => {
+      const base = `${state.selectedKey}Copy`
+      let name = base
+      let index = 2
+      while (state.signals[name]) {
+        name = `${base}${index}`
+        index++
+      }
+      state.signals[name] = structuredClone(state.signals[state.selectedKey])
+      helpers.normalizeSignals()
+      state.selectedKey = name
+      renderAll()
+    })
+
+    document.getElementById('delete-signal-btn').addEventListener('click', () => {
+      const keys = Object.keys(state.signals)
+      if (keys.length === 1) {
+        alert('At least one signal must remain.')
+        return
+      }
+      delete state.signals[state.selectedKey]
+      state.selectedKey = Object.keys(state.signals)[0]
+      renderAll()
+    })
+
+    document.getElementById('add-signal-btn').addEventListener('click', () => {
+      const name = prompt('New signal name', 'custom')
+      if (!name) return
+      const trimmed = name.trim()
+      if (!trimmed) return
+      if (state.signals[trimmed]) {
+        alert('A signal with that name already exists.')
+        return
+      }
+      state.signals[trimmed] = {
+        splash: 'gray',
+        tones: [helpers.createTone()]
+      }
+      state.selectedKey = trimmed
+      renderAll()
+    })
+
+    els.signalSplash.addEventListener('input', (event) => {
+      helpers.getSignal(state.selectedKey).splash = event.target.value
+      renderSignalList()
+      renderSignalSummary()
+    })
+
+    els.beepEnabled.addEventListener('change', (event) => {
+      state.beepEnabled = event.target.checked
+    })
+
+    els.vibrationEnabled.addEventListener('change', (event) => {
+      state.vibrationEnabled = event.target.checked
+    })
+
+    els.masterVolume.addEventListener('input', (event) => {
+      state.masterVolume = Number(event.target.value)
+      els.masterVolumeValue.textContent = state.masterVolume.toFixed(2)
+    })
+
+    els.tonesContainer.addEventListener('input', (event) => {
+      const target = event.target
+      if (!(target instanceof HTMLElement)) return
+      if (!target.matches('[data-tone-id][data-field]')) return
+
+      const toneId = target.dataset.toneId
+      const field = target.dataset.field
+      if (!toneId || !field) return
+
+      updateToneField(toneId, field, target.value)
+      syncToneInputs(toneId, field, target.value, target)
+      renderSignalSummary()
+    })
+
+    els.tonesContainer.addEventListener('change', (event) => {
+      const target = event.target
+      if (!(target instanceof HTMLElement)) return
+
+      if (target.matches('[data-tone-id][data-field]')) {
+        const toneId = target.dataset.toneId
+        const field = target.dataset.field
+        if (!toneId || !field) return
+
+        updateToneField(toneId, field, target.value)
+        syncToneInputs(toneId, field, target.value, target)
+        renderSignalSummary()
+        renderTones()
+        return
+      }
+
+      if (target.matches('[data-delete-tone-id]')) {
+        return
+      }
+    })
+
+    els.tonesContainer.addEventListener('click', (event) => {
+      const target = event.target
+      if (!(target instanceof HTMLElement)) return
+
+      const deleteButton = target.closest('[data-delete-tone-id]')
+      if (!deleteButton) return
+
+      const toneId = deleteButton.dataset.deleteToneId
+      const signal = helpers.getSignal(state.selectedKey)
+      signal.tones = signal.tones.filter((tone) => tone.id !== toneId)
+      renderAll()
+    })
+
+    renderAll()
+  </script>
+</body>
+</html>
